@@ -25,6 +25,12 @@ tish-lint src/
 tish-lint --format sarif src/ > tish-lint.sarif
 ```
 
+**Name-resolution lints** (unused bindings, unresolved names) are **off by default** — they need whole-project context and can false-positive on a single file (e.g. feature-gated globals like `process`). Enable them with `--with-resolution`:
+
+```bash
+tish-lint --with-resolution src/
+```
+
 **Exit codes:** non-zero if any file fails to parse or reports error-severity issues.
 
 **Output:**
@@ -35,14 +41,27 @@ path/to/file.tish:LINE:COL: warning [RULE_ID] message
 
 ## Rule catalog
 
+Reported by default:
+
 | ID | Severity | Description |
 |----|----------|-------------|
 | `tish-empty-catch` | Warning | Empty `catch` block. |
 | `tish-duplicate-key` | Warning | Duplicate keys in an object literal. |
+| `tish-hardcoded-secret` | Error | String literal that looks like a hardcoded credential (`sk-live-`, AWS, GitHub token). |
+| `tish-parse-error` | Error | Source failed to parse as Tish. |
+
+Reported only with `--with-resolution`:
+
+| ID | Severity | Description |
+|----|----------|-------------|
+| `tish-unused-import` | Warning | Imported name is never used. |
+| `tish-unused-parameter` | Warning | Function parameter is never read. |
+| `tish-unused-variable` | Warning | Variable's value is never read. |
+| `tish-unresolved-name` | Warning | Identifier has no binding in scope. |
 
 ## Security tooling repo layout
 
-The **[`tish-security`](https://github.com/tishlang/tish-security)** companion repository (keep it next to your [`tish`](https://github.com/tishlang/tish) checkout) holds shared `.tish` fixtures, OpenGrep / ast-grep / Comby examples, a Codacy Docker scaffold, and CI snippets. The compiler repo’s workflow still runs `tish-lint` on in-tree examples.
+The **[`tish-security`](https://github.com/tishlang/tish-security)** companion repository (keep it next to your [`tish`](https://github.com/tishlang/tish) checkout) holds shared `.tish` fixtures, OpenGrep / ast-grep / Comby examples, a Codacy Docker scaffold, and CI snippets. The compiler repo’s workflow still runs `tish-lint` on in-tree examples. See the [tish-security reference](/docs/reference/tish-security) for the engine layout, per-rule mapping, and CI setup.
 
 ## CI example
 

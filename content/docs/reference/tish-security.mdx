@@ -1,0 +1,97 @@
+---
+title: Security tooling (tish-security)
+description: Portable rules, fixtures, and CI for scanning .tish sources across tish-lint, ast-grep, OpenGrep, Comby, and Codacy.
+---
+
+**[`tish-security`](https://github.com/tishlang/tish-security)** is the companion repository to the
+[`tish`](https://github.com/tishlang/tish) compiler. Keep the two checked out side by side — several
+tools resolve the grammar and the `tish-lint` binary from a sibling `tish/`. It holds the portable
+rule definitions, shared `.tish` fixtures, and CI snippets for scanning Tish code.
+
+`tish-lint` is the **canonical** engine: every rule is implemented (and unit-tested) in the compiler's
+`tish_lint` crate. The other engines are *portable mirrors* — useful where you already run that tool —
+at varying readiness.
+
+## Engines
+
+| Engine | Status | Covers | Entry point |
+|--------|--------|--------|-------------|
+| `tish-lint` | **Supported** | All rules (structural, semantic, secrets) | `tish-lint src/` |
+| ast-grep | **Works** (needs a one-time grammar build) | Secret / string patterns | `ast-grep/sgconfig.yml` |
+| OpenGrep | **Staged** — blocked on `language: tish` upstream | Empty catch, secrets | `opengrep/rules/` |
+| Comby | Approximate (not Tish-aware) | Generic text matches | `comby/matchers.toml` |
+| Codacy | Scaffold (Docker wraps `tish-lint`) | Whatever `tish-lint` reports | `codacy/` |
+
+## Rule catalog
+
+Canonical rule IDs and severities are documented under [Linting](/docs/reference/linting). How each
+rule maps onto the engines:
+
+| Rule | tish-lint | ast-grep | OpenGrep | Codacy |
+|------|-----------|----------|----------|--------|
+| `tish-empty-catch` | ✅ | — | staged | ✅ |
+| `tish-duplicate-key` | ✅ | — | — | ✅ |
+| `tish-hardcoded-secret` | ✅ | ✅ | staged | ✅ |
+| `tish-unused-import` | ✅ (`--with-resolution`) | — | — | ✅ |
+| `tish-unused-parameter` | ✅ (`--with-resolution`) | — | — | ✅ |
+| `tish-unused-variable` | ✅ (`--with-resolution`) | — | — | ✅ |
+| `tish-unresolved-name` | ✅ (`--with-resolution`) | — | — | ✅ |
+| `tish-parse-error` | ✅ | — | — | ✅ |
+
+ast-grep deliberately covers only string/secret patterns (its sweet spot); structural and semantic
+rules live in `tish-lint`.
+
+## Running each engine
+
+### tish-lint (canonical)
+
+```bash
+tish-lint src/                       # structural + secret rules
+tish-lint --with-resolution src/     # also unused / unresolved names
+```
+
+### ast-grep (secret patterns)
+
+ast-grep needs the Tish grammar compiled into a loadable parser library first:
+
+```bash
+# from the tish-security/ checkout (with a sibling tish/ checkout present)
+ast-grep/build-grammar.sh             # compiles tish/tree-sitter-tish -> ast-grep/tish.so
+sg scan -c ast-grep/sgconfig.yml examples/bad
+```
+
+### OpenGrep (staged)
+
+The rules under `opengrep/rules/` are canonical definitions but cannot run until OpenGrep gains
+`language: tish` support. See `opengrep/UPSTREAM.md` for the contribution path.
+
+### Codacy
+
+`codacy/` provides a Docker image that wraps `tish-lint` and a `docs/patterns.json` catalog. It is a
+scaffold; the output format still needs Codacy-specific work before it can be published as a tool.
+
+## Fixtures & tests
+
+`examples/` holds matched `bad/` and `good/` `.tish` files — one rule per pair. `tests/run.sh` reads
+`tests/expectations.txt` and asserts each `bad/` fixture flags its rule while each `good/` fixture is
+clean; it also runs ast-grep when available:
+
+```bash
+bash tests/run.sh
+```
+
+## CI
+
+The repository's GitHub Actions workflow checks out `tish` as a sibling, builds `tish-lint`, and runs
+the fixture suite:
+
+```yaml
+- uses: actions/checkout@v4
+  with: { path: tish-security }
+- uses: actions/checkout@v4
+  with: { repository: tishlang/tish, path: tish }
+- uses: dtolnay/rust-toolchain@stable
+- run: cargo build -p tishlang_lint --bin tish-lint
+  working-directory: tish
+- run: bash tish-security/tests/run.sh
+```
