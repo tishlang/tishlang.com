@@ -10,6 +10,13 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://tishlang.com'),
+  openGraph: {
+    type: 'website',
+    siteName: 'Tish',
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'Tish, the native language for awesomeness' }],
+  },
+  twitter: { card: 'summary_large_image', images: ['/og.jpg'] },
   title: 'Tish - Native Performance, Familiar Syntax',
   description:
     'A JavaScript/TypeScript-like language: interpreter, native (Rust or Cranelift), WebAssembly, or JS. Feature-gated HTTP, filesystem, and process APIs; optional Polars via tish:polars when embedded.',
